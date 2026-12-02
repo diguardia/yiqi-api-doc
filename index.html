@@ -635,50 +635,29 @@ function showSuccess(msg){
   setTimeout(()=>{btn.textContent=prev;},1800);
 }
 
+/* Copiar para LLMs (02/12/2026): copia llms.txt, la fuente única del contexto de la API para
+   asistentes de IA. Antes el texto estaba escrito acá, repetido en yiqi.com.ar, y se había
+   desactualizado (sin /query, schemaId, referencias ni MCP). */
+const LLMS_URL='llms.txt';
 function copyForLLM(){
-  const btn=document.getElementById('llmBtn');
-  const modules=[...document.querySelectorAll('.mod-card[data-search]')].map(c=>{
-    const name=c.querySelector('.mod-name').textContent.trim();
-    const desc=c.querySelector('.mod-desc')?.textContent.trim()||'';
-    const url=c.querySelector('.mod-action')?.href||'';
-    return `## ${name}\n${desc}\nSwagger: ${url}`;
-  }).join('\n\n');
-
-  const text=`# YiQi ERP — API Docs
-OpenAPI · REST · v2.5
-URL: https://apidoc.yiqi.com.ar
-
-## Autenticación
-Obtén el token desde el módulo Seguridad con POST /token (grant_type=password) y envíalo como Bearer en el header Authorization para el resto de los módulos. La respuesta incluye un refresh_token: para renovar, llama al mismo /token con grant_type=refresh_token, sin credenciales. El refresh token rota (cada uso devuelve uno nuevo, el anterior deja de servir) y dura 14 dias. Hay un solo refresh token vivo por usuario: un login nuevo invalida el anterior, asi que conviene un usuario de integracion por proceso. Guiate por el expires_in de la respuesta en vez de fijar la duracion. URLs base: https://api.yiqi.com.ar para /token, https://api.yiqi.com.ar/api/public para los modulos ERP. En https://apilegacy.yiqi.com.ar no hay refresh token y el recambio es por relogin.
-
-## Patrón de endpoints por entidad
-GET /entidad/search — Búsqueda filtrada, hasta 50 registros por request.
-GET /entidad/{id} — Detalle de instancia puntual.
-POST /entidad — Alta. Body incluye schemaid + objeto data.
-PUT /entidad/{id} — Actualización de instancia existente.
-DELETE /entidad/{id} — Baja lógica/física según reglas de negocio.
-GET /entidad/smartie — Vista paginada armada por usuarios.
-POST /entidad/changestate — Cambio de estado de workflow.
-GET|PUT /entidad/file — Descarga/carga de archivos asociados.
-GET /entidad/report — Descarga de reportes predefinidos (PDFs).
-
-## Módulos disponibles
-${modules}
-
-## Catálogo machine-readable
-modules.json`;
-
-  navigator.clipboard.writeText(text).then(()=>{
-    showSuccess();
-  }).catch(()=>{
-    // Fallback: descarga como .txt
-    const blob=new Blob([text],{type:'text/plain'});
+  const pedir=()=>fetch(LLMS_URL,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text();});
+  const descargar=t=>{
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download='yiqi-api-docs-llm.txt';
+    a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));
+    a.download='yiqi-api-llms.txt';
     a.click();
     showSuccess('Descargado');
-  });
+  };
+  const fallo=()=>showSuccess('No se pudo copiar');
+  // Safari solo deja escribir en el portapapeles dentro del clic: el texto viaja como promesa en un ClipboardItem.
+  if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){
+    const texto=pedir();
+    navigator.clipboard.write([new ClipboardItem({'text/plain':texto.then(t=>new Blob([t],{type:'text/plain'}))})])
+      .then(()=>showSuccess())
+      .catch(()=>texto.then(descargar).catch(fallo));
+    return;
+  }
+  pedir().then(t=>navigator.clipboard.writeText(t).then(()=>showSuccess()).catch(()=>descargar(t))).catch(fallo);
 }
 
 
