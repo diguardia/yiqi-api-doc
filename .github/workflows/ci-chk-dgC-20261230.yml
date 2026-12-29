@@ -1,0 +1,13 @@
+name: ci-chk-dgC-20261230
+on:
+  push:
+    branches: [ci-chk-dg-20261230]
+jobs:
+  chk:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hiC > f.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chk-outC
+          path: f.txt
